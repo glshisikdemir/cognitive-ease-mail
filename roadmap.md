@@ -13,3 +13,8 @@
 - [ ] Read inbox threads/messages server-side
 - [ ] Analyze real emails through the intelligence engine
 - [ ] Draft replies automatically; send ONLY after explicit user approval
+
+# Full app audit (requested Dec 13)
+
+- [ ] Audit every page and feature: working vs broken
+- [ ] Fix broken/missing pieces in order without breaking working features
