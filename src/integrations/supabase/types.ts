@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -25,6 +25,7 @@ export type Database = {
           task_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agent: Database["public"]["Enums"]["task_agent"]
           created_at?: string
@@ -57,8 +58,8 @@ export type Database = {
       }
       decisions: {
         Row: {
-          action_payload: Json
-          alternatives: Json
+          action_payload: NonNullable<Json>
+          alternatives: NonNullable<Json>
           approval_reason: string | null
           approved_by: string | null
           business_impact: string | null
@@ -66,7 +67,7 @@ export type Database = {
           confidence: number | null
           created_at: string
           do_nothing_outcome: string | null
-          evidence: Json
+          evidence: NonNullable<Json>
           executed_at: string | null
           expires_at: string | null
           financial_impact: string | null
@@ -83,9 +84,10 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          action_payload?: Json
-          alternatives?: Json
+          action_payload?: NonNullable<Json>
+          alternatives?: NonNullable<Json>
           approval_reason?: string | null
           approved_by?: string | null
           business_impact?: string | null
@@ -93,7 +95,7 @@ export type Database = {
           confidence?: number | null
           created_at?: string
           do_nothing_outcome?: string | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           executed_at?: string | null
           expires_at?: string | null
           financial_impact?: string | null
@@ -111,8 +113,8 @@ export type Database = {
           user_id: string
         }
         Update: {
-          action_payload?: Json
-          alternatives?: Json
+          action_payload?: NonNullable<Json>
+          alternatives?: NonNullable<Json>
           approval_reason?: string | null
           approved_by?: string | null
           business_impact?: string | null
@@ -120,7 +122,7 @@ export type Database = {
           confidence?: number | null
           created_at?: string
           do_nothing_outcome?: string | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           executed_at?: string | null
           expires_at?: string | null
           financial_impact?: string | null
@@ -149,6 +151,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           draft_id: string
@@ -181,6 +184,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -214,6 +218,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: Database["public"]["Enums"]["autonomy_category"]
           created_at?: string
@@ -237,12 +242,12 @@ export type Database = {
           agent: Database["public"]["Enums"]["task_agent"]
           created_at: string
           decision_id: string | null
-          depends_on: Json
+          depends_on: NonNullable<Json>
           description: string | null
           id: string
           objective_id: string
           order_index: number
-          payload: Json
+          payload: NonNullable<Json>
           requires_approval: boolean
           result: Json | null
           status: Database["public"]["Enums"]["task_status"]
@@ -251,16 +256,17 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           agent?: Database["public"]["Enums"]["task_agent"]
           created_at?: string
           decision_id?: string | null
-          depends_on?: Json
+          depends_on?: NonNullable<Json>
           description?: string | null
           id?: string
           objective_id: string
           order_index?: number
-          payload?: Json
+          payload?: NonNullable<Json>
           requires_approval?: boolean
           result?: Json | null
           status?: Database["public"]["Enums"]["task_status"]
@@ -273,12 +279,12 @@ export type Database = {
           agent?: Database["public"]["Enums"]["task_agent"]
           created_at?: string
           decision_id?: string | null
-          depends_on?: Json
+          depends_on?: NonNullable<Json>
           description?: string | null
           id?: string
           objective_id?: string
           order_index?: number
-          payload?: Json
+          payload?: NonNullable<Json>
           requires_approval?: boolean
           result?: Json | null
           status?: Database["public"]["Enums"]["task_status"]
@@ -321,6 +327,7 @@ export type Database = {
           updated_at: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           confirmation_sent_at?: string | null
