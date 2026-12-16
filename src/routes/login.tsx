@@ -9,6 +9,10 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { property: "og:title", content: "Sign in · ISURA" },
+      { property: "og:description", content: "Sign in to review client relationships and save your reply decisions." },
       { title: "Sign in · ISURA" },
       {
         name: "description",

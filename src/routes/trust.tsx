@@ -7,6 +7,8 @@ import { useLang, t } from "@/lib/i18n";
 export const Route = createFileRoute("/trust")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Trust & security — ISURA" },
       {
         name: "description",

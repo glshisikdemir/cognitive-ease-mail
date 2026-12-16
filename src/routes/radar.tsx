@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { FileText, ExternalLink, Filter } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
 import { HealthBadge } from "@/components/app/Sparkline";
 import { gateForText } from "@/lib/guardian";
 import {
   ALERTS,
+  DRAFTS,
   ALERT_LABELS,
   ageLabel,
   clientById,
@@ -127,19 +127,12 @@ function RadarPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() =>
-                    toast.success(
-                      gate.requiresApproval
-                        ? `Draft prepared for ${client.name} — awaiting your approval`
-                        : `Draft ready for ${client.name} — ISURA can send on approval`,
-                    )
-                  }
+                <Link to="/drafts" search={{ draftId: DRAFTS.find((d) => d.clientId === client.id)?.id }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   <FileText className="h-3.5 w-3.5" />
                    {gate.requiresApproval ? "Review reply" : "View reply"}
-                </button>
+                </Link>
                 <Link
                   to="/clients/$id"
                   params={{ id: client.id }}

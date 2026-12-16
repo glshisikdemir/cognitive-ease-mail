@@ -21,6 +21,10 @@ import { PilotNotice } from "@/components/PilotNotice";
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { property: "og:title", content: "Welcome to ISURA" },
+      { property: "og:description", content: "Preview your ISURA workspace and understand how approvals work." },
       { title: "Welcome to ISURA" },
       {
         name: "description",
@@ -180,6 +184,7 @@ function OnboardingPage() {
       </header>
 
       <main className="mx-auto max-w-3xl px-6 pb-24 pt-12 sm:pt-20">
+        <p role="status" className="mb-6 border-b border-border pb-4 text-sm text-muted-foreground">{lang === "tr" ? "Bu bir örnek turdur; Gmail bağlanmaz ve gerçek e-postalarınız analiz edilmez." : "This is a preview tour. It does not connect Gmail or analyze your real emails."}</p>
         <div key={step} className="animate-fade-up">
           {step === 1 && <Welcome lang={lang} onNext={next} />}
           {step === 2 && <Trust lang={lang} />}
@@ -384,17 +389,17 @@ function OAuth({
       <div className="mt-6 flex flex-wrap gap-2">
         <button onClick={onConnect} className="btn-primary">
           <Mail className="h-3.5 w-3.5" />
-          {tr(lang, "connectGoogle")}
+          {lang === "tr" ? "Örnek çalışma alanını gör" : "Preview workspace"}
         </button>
-        <button onClick={onConnect} className="btn-secondary">
-          {tr(lang, "connectMicrosoft")}
+        <button disabled className="btn-secondary">
+          {lang === "tr" ? "Microsoft — henüz kullanılamıyor" : "Microsoft — not available yet"}
         </button>
       </div>
       <p className="mt-4 inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
         <ShieldCheck className="h-3 w-3" />
         {lang === "en"
-          ? "You'll authorize ISURA on your provider's own page."
-          : "Yetkiyi sağlayıcınızın kendi sayfasında vereceksiniz."}
+          ? "Mailbox connection setup is not complete yet."
+          : "Posta kutusu bağlantı kurulumu henüz tamamlanmadı."}
       </p>
     </section>
   );

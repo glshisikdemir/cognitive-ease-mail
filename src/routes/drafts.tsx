@@ -1,7 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Pencil, ShieldCheck, X, LogIn } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
@@ -9,19 +7,16 @@ import { HealthBadge } from "@/components/app/Sparkline";
 import { GuardianBadge, guardianExplainer } from "@/components/app/GuardianBadge";
 import { DRAFTS, clientById, fmtMoney } from "@/lib/mock-data";
 import { gateForText } from "@/lib/guardian";
-import { supabase } from "@/integrations/supabase/client";
-import {
-  getDraftStates,
-  saveDraftState,
-  type DraftStatus,
-  type DraftStateDTO,
-} from "@/lib/draft-states.functions";
+import { useDraftDecisions, useAppSession } from "@/hooks/use-draft-decisions";
+import type { DraftStatus, DraftStateDTO } from "@/lib/draft-states.functions";
+import { Button } from "@/components/ui/button";
 
 function draftGate(d: { subject: string; originalEmail: string; draftBody: string }) {
   return gateForText(`${d.subject} ${d.originalEmail} ${d.draftBody}`);
 }
 
 export const Route = createFileRoute("/drafts")({
+  validateSearch: (search: Record<string, unknown>) => ({ draftId: typeof search.draftId === "string" ? search.draftId : undefined }),
   head: () => ({
     meta: [
       { title: "Drafts — ISURA" },
@@ -48,27 +43,7 @@ interface DraftState {
 }
 
 function DraftsPage() {
-  const [userId, setUserId] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-
-  // Resolve the current session on the client (route is SSR-on; the
-  // protected server fns are only called once we know a user is signed in).
-  useEffect(() => {
-    let mounted = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (!mounted) return;
-      setUserId(data.user?.id ?? null);
-      setAuthReady(true);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setUserId(session?.user?.id ?? null);
-      setAuthReady(true);
-    });
-    return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
+  const { userId, ready: authReady } = useAppSession();
 
   if (!authReady) {
     return (
@@ -82,7 +57,7 @@ function DraftsPage() {
 
   if (!userId) return <SignInPrompt />;
 
-  return <DraftsWorkspace />;
+  return <DraftsWorkspace key={userId} />;
 }
 
 function SignInPrompt() {
@@ -114,14 +89,7 @@ function SignInPrompt() {
 }
 
 function DraftsWorkspace() {
-  const queryClient = useQueryClient();
-  const loadStates = useServerFn(getDraftStates);
-  const persistState = useServerFn(saveDraftState);
-
-  const { data: remoteStates, isLoading } = useQuery({
-    queryKey: ["draft-states"],
-    queryFn: () => loadStates(),
-  });
+  const { rows: remoteStates, loading: isLoading, error, retry, mutation } = useDraftDecisions();
 
   // Merge persisted rows into a lookup keyed by draft id.
   const states = useMemo(() => {
@@ -132,28 +100,10 @@ function DraftsWorkspace() {
     return map;
   }, [remoteStates]);
 
-  const [active, setActive] = useState<string>(DRAFTS[0]?.id ?? "");
+  const { draftId } = Route.useSearch();
+  const [active, setActive] = useState<string>(draftId ?? DRAFTS[0]?.id ?? "");
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
-
-  const mutation = useMutation({
-    mutationFn: (input: { draftId: string; status: DraftStatus; editedBody: string | null }) =>
-      persistState({ data: input }),
-    onMutate: async (input) => {
-      // Optimistic update so the UI reacts instantly.
-      await queryClient.cancelQueries({ queryKey: ["draft-states"] });
-      const prev = queryClient.getQueryData<DraftStateDTO[]>(["draft-states"]) ?? [];
-      const next = prev.filter((r) => r.draftId !== input.draftId);
-      next.push({ draftId: input.draftId, status: input.status, editedBody: input.editedBody });
-      queryClient.setQueryData(["draft-states"], next);
-      return { prev };
-    },
-    onError: (_e, _input, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(["draft-states"], ctx.prev);
-      toast.error("Could not save — please try again.");
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["draft-states"] }),
-  });
 
   const pendingCount = useMemo(
     () => DRAFTS.filter((d) => (states[d.id]?.status ?? "pending") === "pending").length,
@@ -170,8 +120,10 @@ function DraftsWorkspace() {
     : undefined;
 
   function setStatus(draftId: string, status: DraftStatus, editedBody: string | null) {
-    mutation.mutate({ draftId, status, editedBody });
+    mutation.mutate({ draftId, status, editedBody }, { onSuccess: () => toast.success(status === "approved" ? "Approval saved. No email was sent." : status === "dismissed" ? "Draft dismissed" : "Draft saved") });
   }
+
+  if (error) return <AppShell><p role="alert">Your saved drafts could not be loaded.</p><Button onClick={() => void retry()}>Try again</Button></AppShell>;
 
   return (
     <AppShell>
@@ -182,6 +134,7 @@ function DraftsWorkspace() {
             ? "Loading your saved decisions…"
             : `${pendingCount} ${pendingCount === 1 ? "reply is" : "replies are"} ready for your review.`}
         </p>
+        <p className="mt-2 text-xs text-muted-foreground">Example client emails. Approvals and edits are saved; Gmail sending is not connected.</p>
       </header>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[320px_1fr]">
@@ -283,7 +236,6 @@ function DraftsWorkspace() {
                       onClick={() => {
                         setStatus(activeDraft.id, activeStatus, editText.trim() || null);
                         setEditing(false);
-                        toast.success("Draft saved");
                       }}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                     >
@@ -307,25 +259,18 @@ function DraftsWorkspace() {
 
             {!editing && activeStatus === "pending" ? (
               <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  disabled={!activeGate.canExecute}
+                <Button
+                  disabled={!activeGate.canExecute || mutation.isPending || isLoading}
                   onClick={() => {
                     setStatus(activeDraft.id, "approved", activeState?.editedBody ?? null);
-                    toast.success(
-                       activeGate.requiresApproval
-                         ? `Approved & sent to ${activeClient.name}`
-                         : `Sent to ${activeClient.name}`,
-                    );
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Check className="h-3.5 w-3.5" />
                   {!activeGate.canExecute
                     ? "You must send this"
-                    : activeGate.requiresApproval
-                      ? "Approve & send"
-                      : "Confirm & send"}
-                </button>
+                    : mutation.isPending ? "Saving…" : "Save approval"}
+                </Button>
                 <button
                   onClick={() => {
                     setEditText(activeBody);
@@ -339,7 +284,6 @@ function DraftsWorkspace() {
                 <button
                   onClick={() => {
                     setStatus(activeDraft.id, "dismissed", activeState?.editedBody ?? null);
-                    toast(`Dismissed draft for ${activeClient.name}`);
                   }}
                   className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >

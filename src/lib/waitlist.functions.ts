@@ -12,7 +12,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { createHash } from "crypto";
 import { z } from "zod";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { renderWaitlistEmail } from "@/lib/waitlist-email";
 
 const WaitlistInput = z.object({
@@ -73,6 +72,7 @@ export const submitWaitlist = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => WaitlistInput.parse(data))
   .handler(async ({ data }): Promise<WaitlistResult> => {
     try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const emailNormalized = data.email.toLowerCase();
       const name = data.name && data.name.length > 0 ? data.name : null;
       const company = data.company && data.company.length > 0 ? data.company : null;

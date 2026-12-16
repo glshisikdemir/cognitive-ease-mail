@@ -34,7 +34,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
 
@@ -85,8 +85,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "ISURA — Operational cognition platform" },
       { name: "twitter:description", content: "Operational clarity for overloaded teams. Built calm. Built trustworthy." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/c553fdb0-d05b-4a79-95d9-f8eb213682aa/id-preview-fbf8db23--382e0cff-a993-417b-9efc-8402152012d2.lovable.app-1778268007397.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/c553fdb0-d05b-4a79-95d9-f8eb213682aa/id-preview-fbf8db23--382e0cff-a993-417b-9efc-8402152012d2.lovable.app-1778268007397.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

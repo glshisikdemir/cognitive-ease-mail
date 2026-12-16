@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChevronDown,
@@ -18,12 +18,20 @@ import {
   totalAtRisk,
   fmtMoney,
   WEEKLY_WINS,
+  DRAFTS,
   type Client,
 } from "@/lib/mock-data";
+import { isSnoozed, snoozeUntil } from "@/lib/workspace-preferences";
+import { useAppSession } from "@/hooks/use-draft-decisions";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/pulse")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { property: "og:title", content: "Pulse — ISURA" },
+      { property: "og:description", content: "A calm daily view of client relationships and replies to review." },
       { title: "Pulse — ISURA" },
       {
         name: "description",
@@ -35,12 +43,24 @@ export const Route = createFileRoute("/pulse")({
 });
 
 function PulsePage() {
-  const [snoozed, setSnoozed] = useState<Set<string>>(new Set());
+  const { userId } = useAppSession();
+  const snoozeKey = `isura.snoozes.${userId ?? "guest"}`;
+  const [snoozed, setSnoozed] = useState<Record<string, number>>({});
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    setNowMs(Date.now());
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem(snoozeKey) ?? "{}");
+      setSnoozed(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === "number" && Number.isFinite(value))) : {});
+    } catch { setSnoozed({}); }
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [snoozeKey]);
   const [showHealthy, setShowHealthy] = useState(false);
 
   const attention = useMemo(
-    () => ATTENTION_CLIENTS.filter((c) => !snoozed.has(c.id)).slice(0, 5),
-    [snoozed],
+    () => ATTENTION_CLIENTS.filter((c) => !isSnoozed(snoozed[c.id], nowMs)).slice(0, 5),
+    [snoozed, nowMs],
   );
 
   const now = new Date();
@@ -64,7 +84,7 @@ function PulsePage() {
             Revenue at risk
           </div>
           <div className="mt-1 font-display text-2xl tabular-nums">{fmtMoney(totalAtRisk)}</div>
-          <div className="text-[11px] opacity-80">/ month across {attention.length} accounts</div>
+          <div className="text-[11px] opacity-80">/ month across {ATTENTION_CLIENTS.length} accounts</div>
         </div>
       </header>
 
@@ -79,8 +99,12 @@ function PulsePage() {
               index={i + 1}
               client={c}
               onSnooze={() => {
-                setSnoozed((s) => new Set(s).add(c.id));
-                toast.success(`${c.name} snoozed for 3 days`);
+                const next = { ...snoozed, [c.id]: snoozeUntil(Date.now()) };
+                try {
+                  localStorage.setItem(snoozeKey, JSON.stringify(next));
+                  setSnoozed(next);
+                  toast.success(`${c.name} snoozed for 3 days on this browser`);
+                } catch { toast.error("Could not save the snooze. Please try again."); }
               }}
             />
           ))}
@@ -188,34 +212,31 @@ function AttentionCard({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => toast.success(`Draft opened for ${client.name}`)}
+        <Link to="/drafts" search={{ draftId: DRAFTS.find((d) => d.clientId === client.id)?.id }}
           className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <FileText className="h-3.5 w-3.5" />
           View draft
-        </button>
-        <button
-          onClick={() => toast.success(`Assign ${client.name} to a teammate`)}
+        </Link>
+        <Button variant="outline" disabled title="Team assignment is not connected yet"
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-foreground transition-colors hover:bg-surface-muted"
         >
           <UserPlus className="h-3.5 w-3.5" />
           Assign
-        </button>
-        <button
-          onClick={() => toast.success(`Opening thread with ${client.name}`)}
+        </Button>
+        <Link to="/clients/$id" params={{ id: client.id }}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-foreground transition-colors hover:bg-surface-muted"
         >
           <ExternalLink className="h-3.5 w-3.5" />
-          Open thread
-        </button>
-        <button
+          Review account
+        </Link>
+        <Button variant="ghost"
           onClick={onSnooze}
           className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <Clock className="h-3.5 w-3.5" />
           Snooze 3d
-        </button>
+        </Button>
       </div>
     </article>
   );

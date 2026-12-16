@@ -17,6 +17,8 @@ import { fmtMoney } from "@/lib/mock-data";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "ISURA — Which of your retainers is cooling right now?" },
       {
         name: "description",

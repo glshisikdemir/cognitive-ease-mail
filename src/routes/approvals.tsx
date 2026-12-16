@@ -7,6 +7,8 @@ import { HealthBadge } from "@/components/app/Sparkline";
 import { GuardianBadge } from "@/components/app/GuardianBadge";
 import { buildApprovalQueue } from "@/lib/approvals";
 import { clientById, fmtMoney } from "@/lib/mock-data";
+import { useDraftDecisions } from "@/hooks/use-draft-decisions";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/approvals")({
   head: () => ({
@@ -29,13 +31,15 @@ export const Route = createFileRoute("/approvals")({
   component: ApprovalsPage,
 });
 
-type Resolution = "approved" | "declined";
-
 function ApprovalsPage() {
   const queue = useMemo(() => buildApprovalQueue(), []);
-  const [resolved, setResolved] = useState<Record<string, Resolution>>({});
-
-  const openItems = queue.filter((i) => !resolved[i.id]);
+  const { userId, ready, rows, loading, error, retry, mutation } = useDraftDecisions();
+  const stateKey = (item: (typeof queue)[number]) => item.source === "draft" ? item.id.slice(6) : item.id;
+  const resolved = Object.fromEntries(queue.map((item) => [item.id, rows.find((r) => r.draftId === stateKey(item))?.status ?? "pending"]));
+  const openItems = queue.filter((i) => resolved[i.id] === "pending");
+  if (!ready || loading) return <AppShell><p>Loading saved decisions…</p></AppShell>;
+  if (!userId) return <AppShell><h1 className="font-display text-3xl">Approval Queue</h1><p className="mt-3">Sign in to review and save your decisions.</p><Button asChild className="mt-4"><Link to="/login">Sign in</Link></Button></AppShell>;
+  if (error) return <AppShell><p role="alert">Saved decisions could not be loaded.</p><Button onClick={() => void retry()}>Try again</Button></AppShell>;
 
   return (
     <AppShell>
@@ -51,6 +55,7 @@ function ApprovalsPage() {
           </p>
         </div>
       </header>
+      <p className="mt-2 text-xs text-muted-foreground">Example client conversations. Saving an approval does not send an email.</p>
 
       {openItems.length === 0 ? (
         <div className="mt-10 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-surface px-6 py-16 text-center">
@@ -64,7 +69,7 @@ function ApprovalsPage() {
         <div className="mt-6 space-y-3">
           {queue.map((item) => {
             const client = clientById(item.clientId);
-            const res = resolved[item.id];
+            const res = resolved[item.id] === "pending" ? undefined : resolved[item.id];
             const SourceIcon = item.source === "draft" ? FileText : RadarIcon;
             return (
               <article
@@ -112,33 +117,26 @@ function ApprovalsPage() {
 
                 {res ? (
                   <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                     {res === "approved" ? "Approved and sent." : "Declined."}{" "}
-                    <button
-                      onClick={() =>
-                        setResolved((r) => {
-                          const next = { ...r };
-                          delete next[item.id];
-                          return next;
-                        })
-                      }
+                     {res === "approved" ? "Approval saved. No email was sent." : "Declined."}{" "}
+                    <Button variant="link" size="sm" disabled={mutation.isPending}
+                      onClick={() => mutation.mutate({ draftId: stateKey(item), status: "pending", editedBody: rows.find((r) => r.draftId === stateKey(item))?.editedBody ?? null })}
                       className="text-primary hover:underline"
                     >
                       Undo
-                    </button>
+                    </Button>
                   </div>
                 ) : (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button
-                      disabled={!item.gate.canExecute}
+                    <Button size="sm"
+                      disabled={!item.gate.canExecute || mutation.isPending}
                       onClick={() => {
-                        setResolved((r) => ({ ...r, [item.id]: "approved" }));
-                        toast.success(`Approved & sent to ${item.clientName}`);
+                        mutation.mutate({ draftId: stateKey(item), status: "approved", editedBody: rows.find((r) => r.draftId === stateKey(item))?.editedBody ?? null }, { onSuccess: () => toast.success("Approval saved. No email was sent.") });
                       }}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      {item.gate.canExecute ? "Approve & send" : "You must send this"}
-                    </button>
+                      {item.gate.canExecute ? "Save approval" : "You must send this"}
+                    </Button>
                     <Link
                       to={item.source === "draft" ? "/drafts" : "/radar"}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-surface-muted"
@@ -146,16 +144,15 @@ function ApprovalsPage() {
                       <ExternalLink className="h-3.5 w-3.5" />
                       Review
                     </Link>
-                    <button
+                    <Button variant="ghost" size="sm" disabled={mutation.isPending}
                       onClick={() => {
-                        setResolved((r) => ({ ...r, [item.id]: "declined" }));
-                        toast(`Declined for ${item.clientName}`);
+                        mutation.mutate({ draftId: stateKey(item), status: "dismissed", editedBody: rows.find((r) => r.draftId === stateKey(item))?.editedBody ?? null }, { onSuccess: () => toast.success("Decision saved") });
                       }}
                       className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <X className="h-3.5 w-3.5" />
                       Decline
-                    </button>
+                    </Button>
                   </div>
                 )}
               </article>

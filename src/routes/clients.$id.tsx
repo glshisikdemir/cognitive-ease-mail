@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { toast } from "sonner";
 import {
   ArrowLeft,
   FileText,
@@ -167,20 +166,18 @@ function ClientDetail() {
                 {draft.draftBody}
               </pre>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  onClick={() => toast.success(`Draft approved for ${client.name}`)}
+                <Link to="/drafts" search={{ draftId: draft.id }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   <Mail className="h-3.5 w-3.5" />
-                  Approve &amp; send
-                </button>
-                <button
-                  onClick={() => toast.success("Draft opened for editing")}
+                  Review draft
+                </Link>
+                <Link to="/drafts" search={{ draftId: draft.id }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-foreground transition-colors hover:bg-surface-muted"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   Edit first
-                </button>
+                </Link>
               </div>
             </section>
           )}

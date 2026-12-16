@@ -4,6 +4,8 @@ import { LegalPage, type LegalSection } from "@/components/LegalPage";
 export const Route = createFileRoute("/cookies")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { title: "Cookie policy — ISURA" },
       {
         name: "description",

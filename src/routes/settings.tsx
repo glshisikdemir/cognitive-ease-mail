@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
+import { DEFAULT_PREFERENCES, preferencesSchema } from "@/lib/workspace-preferences";
+import { useAppSession } from "@/hooks/use-draft-decisions";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -41,7 +44,7 @@ function Toggle({
         <div className="text-sm font-medium text-foreground">{label}</div>
         <div className="text-xs text-muted-foreground">{description}</div>
       </div>
-      <button
+      <Button variant="ghost" aria-label={label}
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
@@ -54,18 +57,33 @@ function Toggle({
             checked ? "translate-x-[22px]" : "translate-x-0.5"
           }`}
         />
-      </button>
+      </Button>
     </div>
   );
 }
 
 function SettingsPage() {
+  const { userId, ready } = useAppSession();
+  const preferenceKey = `isura.preferences.${userId ?? "guest"}`;
   const [briefing, setBriefing] = useState(true);
   const [approvalFirst, setApprovalFirst] = useState(true);
   const [weekendPause, setWeekendPause] = useState(false);
   const [briefTime, setBriefTime] = useState("08:00");
 
-  const save = () => toast.success("Settings saved");
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    let saved = DEFAULT_PREFERENCES;
+    try { saved = preferencesSchema.parse(JSON.parse(localStorage.getItem(preferenceKey) ?? JSON.stringify(DEFAULT_PREFERENCES))); } catch { /* Use safe defaults for corrupt preferences. */ }
+    setBriefing(saved.briefing); setBriefTime(saved.briefTime); setWeekendPause(saved.weekendPause); setApprovalFirst(true); setLoaded(true);
+  }, [ready, preferenceKey]);
+  const save = () => {
+    try {
+      const saved = preferencesSchema.parse({ briefing, briefTime, weekendPause, approvalFirst: true });
+      localStorage.setItem(preferenceKey, JSON.stringify(saved));
+      toast.success("Preferences saved on this browser");
+    } catch { toast.error("Could not save preferences. Check the time and try again."); }
+  };
 
   return (
     <AppShell>
@@ -77,6 +95,11 @@ function SettingsPage() {
       </header>
 
       <div className="mt-6 max-w-2xl space-y-5">
+        <section className="border-b border-border pb-5">
+          <h2 className="font-display text-lg">Gmail</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Not connected. Each person will connect their own Gmail once the Google application setup is complete.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Automatic briefing delivery is not active yet. Preferences below are saved on this browser only.</p>
+        </section>
         {/* Morning briefing */}
         <section className="rounded-2xl border border-border/70 bg-surface p-5">
           <h2 className="font-display text-lg text-foreground">Morning briefing</h2>
@@ -93,6 +116,7 @@ function SettingsPage() {
                 <div className="text-xs text-muted-foreground">When your briefing lands.</div>
               </div>
               <input
+                aria-label="Briefing delivery time"
                 type="time"
                 value={briefTime}
                 onChange={(e) => setBriefTime(e.target.value)}
@@ -132,12 +156,12 @@ function SettingsPage() {
         </section>
 
         <div className="flex justify-end">
-          <button
+          <Button disabled={!loaded}
             onClick={save}
             className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Save changes
-          </button>
+          </Button>
         </div>
       </div>
     </AppShell>

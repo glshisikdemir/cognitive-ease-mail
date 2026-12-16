@@ -8,6 +8,10 @@ import { CLIENTS, bandOf, bandLabel, fmtMoney, type Band } from "@/lib/mock-data
 export const Route = createFileRoute("/clients/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { property: "og:title", content: "Clients — ISURA" },
+      { property: "og:description", content: "Review client relationships, open conversations and account history." },
       { title: "Clients — ISURA" },
       {
         name: "description",

@@ -1,7 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Activity, Radar, Users, FileText, Settings as Cog, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { pendingApprovalCount } from "@/lib/approvals";
+import { buildApprovalQueue } from "@/lib/approvals";
+import { useDraftDecisions } from "@/hooks/use-draft-decisions";
 
 const NAV = [
   { to: "/pulse", label: "Pulse", icon: Activity },
@@ -14,7 +15,11 @@ const NAV = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const approvals = pendingApprovalCount();
+  const { userId, rows, loading, error } = useDraftDecisions();
+  const approvals = !userId || loading || error ? 0 : buildApprovalQueue().filter((item) => {
+    const key = item.source === "draft" ? item.id.slice(6) : item.id;
+    return !rows.some((row) => row.draftId === key && row.status !== "pending");
+  }).length;
 
 
   return (
@@ -83,7 +88,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               );
             })}
           </div>
-          <main className="min-w-0 flex-1 px-5 py-7 sm:px-8">{children}</main>
+          <main className="min-w-0 flex-1 px-5 py-7 sm:px-8">
+            <p className="mb-5 border-b border-border pb-3 text-xs text-muted-foreground">Demo workspace · Example client data, not a connected Gmail inbox.</p>
+            {children}
+          </main>
         </div>
       </div>
     </div>
