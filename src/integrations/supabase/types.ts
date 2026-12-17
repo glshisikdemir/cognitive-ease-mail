@@ -56,6 +56,25 @@ export type Database = {
           },
         ]
       }
+      client_snoozes: {
+        Row: {
+          client_id: string
+          snoozed_until: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          snoozed_until: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          snoozed_until?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       decisions: {
         Row: {
           action_payload: NonNullable<Json>
@@ -359,6 +378,34 @@ export type Database = {
           source?: string
           updated_at?: string
           user_agent?: string | null
+        }
+        Relationships: []
+      }
+      workspace_preferences: {
+        Row: {
+          approval_first: boolean
+          brief_time: string
+          briefing: boolean
+          updated_at: string
+          user_id: string
+          weekend_pause: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          approval_first?: boolean
+          brief_time?: string
+          briefing?: boolean
+          updated_at?: string
+          user_id: string
+          weekend_pause?: boolean
+        }
+        Update: {
+          approval_first?: boolean
+          brief_time?: string
+          briefing?: boolean
+          updated_at?: string
+          user_id?: string
+          weekend_pause?: boolean
         }
         Relationships: []
       }

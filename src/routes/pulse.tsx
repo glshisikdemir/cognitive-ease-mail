@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ChevronDown,
@@ -21,9 +23,10 @@ import {
   DRAFTS,
   type Client,
 } from "@/lib/mock-data";
-import { isSnoozed, snoozeUntil } from "@/lib/workspace-preferences";
+import { isSnoozed } from "@/lib/workspace-preferences";
 import { useAppSession } from "@/hooks/use-draft-decisions";
 import { Button } from "@/components/ui/button";
+import { getClientSnoozes, snoozeClient } from "@/lib/workspace-preferences.functions";
 
 export const Route = createFileRoute("/pulse")({
   head: () => ({
@@ -43,19 +46,23 @@ export const Route = createFileRoute("/pulse")({
 });
 
 function PulsePage() {
-  const { userId } = useAppSession();
-  const snoozeKey = `isura.snoozes.${userId ?? "guest"}`;
-  const [snoozed, setSnoozed] = useState<Record<string, number>>({});
+  const { userId, ready } = useAppSession();
+  const queryClient = useQueryClient();
+  const loadSnoozes = useServerFn(getClientSnoozes);
+  const saveSnooze = useServerFn(snoozeClient);
+  const queryKey = ["client-snoozes", userId];
+  const snoozes = useQuery({ queryKey, queryFn: () => loadSnoozes(), enabled: ready && Boolean(userId) });
+  const snoozed = snoozes.data ?? {};
+  const mutation = useMutation({ mutationFn: saveSnooze, onSuccess: (row) => {
+    queryClient.setQueryData<Record<string, number>>(queryKey, (previous) => ({ ...previous, [row.clientId]: row.until }));
+    toast.success("Account snoozed for 3 days");
+  }, onError: () => toast.error("Could not save the snooze. Please try again.") });
   const [nowMs, setNowMs] = useState(0);
   useEffect(() => {
     setNowMs(Date.now());
-    try {
-      const parsed: unknown = JSON.parse(localStorage.getItem(snoozeKey) ?? "{}");
-      setSnoozed(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === "number" && Number.isFinite(value))) : {});
-    } catch { setSnoozed({}); }
     const timer = window.setInterval(() => setNowMs(Date.now()), 60000);
     return () => window.clearInterval(timer);
-  }, [snoozeKey]);
+  }, []);
   const [showHealthy, setShowHealthy] = useState(false);
 
   const attention = useMemo(
@@ -87,6 +94,7 @@ function PulsePage() {
           <div className="text-[11px] opacity-80">/ month across {ATTENTION_CLIENTS.length} accounts</div>
         </div>
       </header>
+      {snoozes.isError && <p role="alert" className="mt-4 text-sm">Saved snoozes could not be loaded. <button onClick={() => void snoozes.refetch()} className="underline">Try again</button></p>}
 
       {/* Attention cards */}
       {attention.length === 0 ? (
@@ -99,12 +107,8 @@ function PulsePage() {
               index={i + 1}
               client={c}
               onSnooze={() => {
-                const next = { ...snoozed, [c.id]: snoozeUntil(Date.now()) };
-                try {
-                  localStorage.setItem(snoozeKey, JSON.stringify(next));
-                  setSnoozed(next);
-                  toast.success(`${c.name} snoozed for 3 days on this browser`);
-                } catch { toast.error("Could not save the snooze. Please try again."); }
+                if (!userId) { toast("Sign in to save a 3-day snooze."); return; }
+                if (!mutation.isPending && !snoozes.isPending && !snoozes.isError) mutation.mutate({ data: { clientId: c.id } });
               }}
             />
           ))}

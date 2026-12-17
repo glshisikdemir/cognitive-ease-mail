@@ -11,6 +11,7 @@ import {
 import appCss from "../styles.css?url";
 import { LangProvider } from "@/lib/i18n";
 import { Toaster } from "@/components/ui/sonner";
+import { AppSessionProvider } from "@/hooks/use-draft-decisions";
 
 function NotFoundComponent() {
   return (
@@ -122,8 +123,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <LangProvider>
+        <AppSessionProvider>
         <Outlet />
         <Toaster position="bottom-right" />
+        </AppSessionProvider>
       </LangProvider>
     </QueryClientProvider>
   );

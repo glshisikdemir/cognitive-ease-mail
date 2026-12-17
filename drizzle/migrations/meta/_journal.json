@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797525303793,
+      "tag": "0000_persist_workspace_preferences_and_snoozes",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797525370724,
+      "tag": "0001_optimize_preference_owner_policies",
+      "breakpoints": true
+    }
+  ]
+}

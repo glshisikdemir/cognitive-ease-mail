@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getDraftStates, saveDraftState, type DraftStateDTO, type DraftStatus } from "@/lib/draft-states.functions";
 
-export function useAppSession() {
+const SessionContext = createContext<{ userId: string | null; ready: boolean }>({ userId: null, ready: false });
+
+export function AppSessionProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -18,8 +20,10 @@ export function useAppSession() {
     }).catch(() => { if (active) setReady(true); });
     return () => { active = false; data.subscription.unsubscribe(); };
   }, []);
-  return { userId, ready };
+  return createElement(SessionContext.Provider, { value: { userId, ready } }, children);
 }
+
+export function useAppSession() { return useContext(SessionContext); }
 
 export function useDraftDecisions() {
   const { userId, ready } = useAppSession();

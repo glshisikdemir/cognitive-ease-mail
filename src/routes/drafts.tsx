@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Pencil, ShieldCheck, X, LogIn } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
@@ -104,6 +104,7 @@ function DraftsWorkspace() {
   const [active, setActive] = useState<string>(draftId ?? DRAFTS[0]?.id ?? "");
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
+  useEffect(() => { if (draftId && DRAFTS.some((draft) => draft.id === draftId)) { setActive(draftId); setEditing(false); } }, [draftId]);
 
   const pendingCount = useMemo(
     () => DRAFTS.filter((d) => (states[d.id]?.status ?? "pending") === "pending").length,
@@ -237,6 +238,7 @@ function DraftsWorkspace() {
                         setStatus(activeDraft.id, activeStatus, editText.trim() || null);
                         setEditing(false);
                       }}
+                      disabled={mutation.isPending}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -282,6 +284,7 @@ function DraftsWorkspace() {
                   Edit
                 </button>
                 <button
+                  disabled={mutation.isPending || isLoading}
                   onClick={() => {
                     setStatus(activeDraft.id, "dismissed", activeState?.editedBody ?? null);
                   }}
@@ -295,6 +298,7 @@ function DraftsWorkspace() {
               <div className="mt-4 rounded-lg bg-surface-muted px-4 py-3 text-sm text-muted-foreground">
                 This draft was {activeStatus}.{" "}
                 <button
+                  disabled={mutation.isPending || isLoading}
                   onClick={() =>
                     setStatus(activeDraft.id, "pending", activeState?.editedBody ?? null)
                   }

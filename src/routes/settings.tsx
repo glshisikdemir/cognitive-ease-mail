@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
 import { DEFAULT_PREFERENCES, preferencesSchema } from "@/lib/workspace-preferences";
 import { useAppSession } from "@/hooks/use-draft-decisions";
 import { Button } from "@/components/ui/button";
+import { getWorkspacePreferences, saveWorkspacePreferences } from "@/lib/workspace-preferences.functions";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -64,7 +67,15 @@ function Toggle({
 
 function SettingsPage() {
   const { userId, ready } = useAppSession();
-  const preferenceKey = `isura.preferences.${userId ?? "guest"}`;
+  const queryClient = useQueryClient();
+  const loadPreferences = useServerFn(getWorkspacePreferences);
+  const savePreferences = useServerFn(saveWorkspacePreferences);
+  const queryKey = ["workspace-preferences", userId];
+  const preferences = useQuery({ queryKey, queryFn: () => loadPreferences(), enabled: ready && Boolean(userId) });
+  const mutation = useMutation({ mutationFn: savePreferences, onSuccess: (saved) => {
+    queryClient.setQueryData(queryKey, saved);
+    toast.success("Preferences saved to your account");
+  }, onError: () => toast.error("Could not save preferences. Please try again.") });
   const [briefing, setBriefing] = useState(true);
   const [approvalFirst, setApprovalFirst] = useState(true);
   const [weekendPause, setWeekendPause] = useState(false);
@@ -72,16 +83,15 @@ function SettingsPage() {
 
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    if (!ready) return;
-    let saved = DEFAULT_PREFERENCES;
-    try { saved = preferencesSchema.parse(JSON.parse(localStorage.getItem(preferenceKey) ?? JSON.stringify(DEFAULT_PREFERENCES))); } catch { /* Use safe defaults for corrupt preferences. */ }
+    if (!ready || (userId && !preferences.data)) return;
+    const saved = preferences.data ?? DEFAULT_PREFERENCES;
     setBriefing(saved.briefing); setBriefTime(saved.briefTime); setWeekendPause(saved.weekendPause); setApprovalFirst(true); setLoaded(true);
-  }, [ready, preferenceKey]);
+  }, [ready, userId, preferences.data]);
   const save = () => {
     try {
       const saved = preferencesSchema.parse({ briefing, briefTime, weekendPause, approvalFirst: true });
-      localStorage.setItem(preferenceKey, JSON.stringify(saved));
-      toast.success("Preferences saved on this browser");
+      if (!userId) { toast("Sign in to save preferences to your account."); return; }
+      mutation.mutate({ data: saved });
     } catch { toast.error("Could not save preferences. Check the time and try again."); }
   };
 
@@ -98,7 +108,8 @@ function SettingsPage() {
         <section className="border-b border-border pb-5">
           <h2 className="font-display text-lg">Gmail</h2>
           <p className="mt-2 text-sm text-muted-foreground">Not connected. Each person will connect their own Gmail once the Google application setup is complete.</p>
-          <p className="mt-2 text-xs text-muted-foreground">Automatic briefing delivery is not active yet. Preferences below are saved on this browser only.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Automatic briefing delivery is not active yet. Sign in to save preferences to your account.</p>
+          {preferences.isError && <p role="alert" className="mt-3 text-sm">Preferences could not be loaded. <button onClick={() => void preferences.refetch()} className="underline">Try again</button></p>}
         </section>
         {/* Morning briefing */}
         <section className="rounded-2xl border border-border/70 bg-surface p-5">
@@ -156,11 +167,11 @@ function SettingsPage() {
         </section>
 
         <div className="flex justify-end">
-          <Button disabled={!loaded}
+          <Button disabled={!loaded || !userId || mutation.isPending || preferences.isError}
             onClick={save}
             className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Save changes
+            {mutation.isPending ? "Saving…" : "Save changes"}
           </Button>
         </div>
       </div>

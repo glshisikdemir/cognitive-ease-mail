@@ -1,0 +1,12 @@
+CREATE TABLE public.workspace_preferences (user_id uuid PRIMARY KEY, briefing boolean NOT NULL DEFAULT true, weekend_pause boolean NOT NULL DEFAULT false, brief_time text NOT NULL DEFAULT '08:00' CHECK (brief_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), approval_first boolean NOT NULL DEFAULT true CHECK (approval_first = true), updated_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, UPDATE ON public.workspace_preferences TO authenticated;
+GRANT ALL ON public.workspace_preferences TO service_role;
+ALTER TABLE public.workspace_preferences ENABLE ROW LEVEL SECURITY;
+CREATE POLICY workspace_preferences_select ON public.workspace_preferences FOR SELECT TO authenticated USING (user_id = auth.uid());
+CREATE POLICY workspace_preferences_insert ON public.workspace_preferences FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+CREATE POLICY workspace_preferences_update ON public.workspace_preferences FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+CREATE TABLE public.client_snoozes (user_id uuid NOT NULL, client_id text NOT NULL CHECK (char_length(client_id) BETWEEN 1 AND 120), snoozed_until timestamptz NOT NULL, PRIMARY KEY (user_id, client_id));
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.client_snoozes TO authenticated;
+GRANT ALL ON public.client_snoozes TO service_role;
+ALTER TABLE public.client_snoozes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY client_snoozes_own ON public.client_snoozes FOR ALL TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());

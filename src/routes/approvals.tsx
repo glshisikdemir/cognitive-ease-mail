@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { Check, X, FileText, Radar as RadarIcon, ShieldCheck, ExternalLink } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
@@ -139,6 +139,7 @@ function ApprovalsPage() {
                     </Button>
                     <Link
                       to={item.source === "draft" ? "/drafts" : "/radar"}
+                      search={item.source === "draft" ? { draftId: stateKey(item) } : {}}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-surface-muted"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
