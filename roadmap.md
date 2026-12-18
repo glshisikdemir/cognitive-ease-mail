@@ -16,5 +16,9 @@
 
 # Full app audit (requested Dec 13)
 
-- [ ] Audit every page and feature: working vs broken
-- [ ] Fix broken/missing pieces in order without breaking working features
+- [x] Audit current pages and feature history; findings in .lovable/reviews/isura-feature-audit.md
+- [x] First repairs: build, honest statuses, navigation, shared draft decisions, account preferences and snoozes
+- [x] Verify existing screens and persistent actions with a temporary test user
+- [ ] Gmail-dependent live client features and sending — blocked by unlinked Google OAuth client
+- [ ] Pilot/briefing email delivery — blocked by project email-domain selection
+- [ ] Later product work: team/client editing, Radar resolution, full localization and data rights (audit identifies scope; not completed)

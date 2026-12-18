@@ -100,7 +100,7 @@ function SettingsPage() {
       <header>
         <h1 className="font-display text-3xl leading-tight text-foreground sm:text-4xl">Settings</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Choose when ISURA reaches you. Everything else works out of the box.
+          Save your briefing preferences and keep control of every outgoing reply.
         </p>
       </header>
 

@@ -106,6 +106,7 @@ function PulsePage() {
               key={c.id}
               index={i + 1}
               client={c}
+              snoozeDisabled={!ready || Boolean(userId) && (snoozes.isPending || snoozes.isError || mutation.isPending)}
               onSnooze={() => {
                 if (!userId) { toast("Sign in to save a 3-day snooze."); return; }
                 if (!mutation.isPending && !snoozes.isPending && !snoozes.isError) mutation.mutate({ data: { clientId: c.id } });
@@ -186,10 +187,12 @@ function AttentionCard({
   index,
   client,
   onSnooze,
+  snoozeDisabled,
 }: {
   index: number;
   client: Client;
   onSnooze: () => void;
+  snoozeDisabled: boolean;
 }) {
   return (
     <article className="rounded-2xl border border-border/70 bg-surface px-6 py-5 transition-colors hover:border-border-strong">
@@ -235,6 +238,7 @@ function AttentionCard({
           Review account
         </Link>
         <Button variant="ghost"
+          disabled={snoozeDisabled}
           onClick={onSnooze}
           className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >

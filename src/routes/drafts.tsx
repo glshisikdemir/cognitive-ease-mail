@@ -120,8 +120,11 @@ function DraftsWorkspace() {
     ? gateForText(`${activeDraft.subject} ${activeDraft.originalEmail} ${activeBody}`)
     : undefined;
 
-  function setStatus(draftId: string, status: DraftStatus, editedBody: string | null) {
-    mutation.mutate({ draftId, status, editedBody }, { onSuccess: () => toast.success(status === "approved" ? "Approval saved. No email was sent." : status === "dismissed" ? "Draft dismissed" : "Draft saved") });
+  function setStatus(draftId: string, status: DraftStatus, editedBody: string | null, onSaved?: () => void) {
+    mutation.mutate({ draftId, status, editedBody }, { onSuccess: () => {
+      onSaved?.();
+      toast.success(status === "approved" ? "Approval saved. No email was sent." : status === "dismissed" ? "Draft dismissed" : "Draft saved");
+    } });
   }
 
   if (error) return <AppShell><p role="alert">Your saved drafts could not be loaded.</p><Button onClick={() => void retry()}>Try again</Button></AppShell>;
@@ -227,6 +230,7 @@ function DraftsWorkspace() {
               {editing ? (
                 <div className="mt-1">
                   <textarea
+                    aria-label="Edit draft reply"
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
                     rows={8}
@@ -235,8 +239,7 @@ function DraftsWorkspace() {
                   <div className="mt-2 flex gap-2">
                     <button
                       onClick={() => {
-                        setStatus(activeDraft.id, activeStatus, editText.trim() || null);
-                        setEditing(false);
+                        setStatus(activeDraft.id, activeStatus, editText.trim() || null, () => setEditing(false));
                       }}
                       disabled={mutation.isPending}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
