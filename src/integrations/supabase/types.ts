@@ -56,6 +56,34 @@ export type Database = {
           },
         ]
       }
+      app_user_connections: {
+        Row: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_key_ciphertext?: string
+          connector_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       client_snoozes: {
         Row: {
           client_id: string
@@ -190,6 +218,113 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      gmail_oauth_attempts: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gmail_review_batches: {
+        Row: {
+          approved_at: string | null
+          connection_version: string
+          created_at: string
+          expires_at: string
+          id: string
+          message_headers: NonNullable<Json>
+          selected_ids: string[]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          connection_version: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          message_headers?: NonNullable<Json>
+          selected_ids?: string[]
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          connection_version?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          message_headers?: NonNullable<Json>
+          selected_ids?: string[]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gmail_review_messages: {
+        Row: {
+          batch_id: string
+          created_at: string
+          error_message: string | null
+          id: string
+          message_id: string
+          priority: string | null
+          reply_draft: string | null
+          source_excerpt: string | null
+          status: string
+          summary: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id: string
+          priority?: string | null
+          reply_draft?: string | null
+          source_excerpt?: string | null
+          status?: string
+          summary?: string | null
+          user_id: string
+        }
+        Update: {
+          batch_id?: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string
+          priority?: string | null
+          reply_draft?: string | null
+          source_excerpt?: string | null
+          status?: string
+          summary?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gmail_review_messages_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "gmail_review_batches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       objectives: {
         Row: {

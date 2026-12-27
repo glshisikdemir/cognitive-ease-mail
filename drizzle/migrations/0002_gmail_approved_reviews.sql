@@ -1,0 +1,13 @@
+CREATE TABLE public.app_user_connections (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, connector_id text NOT NULL, connection_key_ciphertext text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id, connector_id));
+CREATE TABLE public.gmail_oauth_attempts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX gmail_oauth_attempts_user_idx ON public.gmail_oauth_attempts(user_id, created_at DESC);
+CREATE TABLE public.gmail_review_batches (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, connection_version text NOT NULL, message_headers jsonb NOT NULL DEFAULT '[]'::jsonb, selected_ids text[] NOT NULL DEFAULT '{}', approved_at timestamptz, expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX gmail_review_batches_user_idx ON public.gmail_review_batches(user_id, created_at DESC);
+CREATE TABLE public.gmail_review_messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, batch_id uuid NOT NULL REFERENCES public.gmail_review_batches(id) ON DELETE CASCADE, message_id text NOT NULL, status text NOT NULL DEFAULT 'pending', summary text, priority text, reply_draft text, source_excerpt text, error_message text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(batch_id, message_id));
+CREATE INDEX gmail_review_messages_user_idx ON public.gmail_review_messages(user_id, created_at DESC);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_user_connections, public.gmail_oauth_attempts, public.gmail_review_batches, public.gmail_review_messages TO service_role;
+REVOKE ALL ON public.app_user_connections, public.gmail_oauth_attempts, public.gmail_review_batches, public.gmail_review_messages FROM anon, authenticated;
+ALTER TABLE public.app_user_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gmail_oauth_attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gmail_review_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gmail_review_messages ENABLE ROW LEVEL SECURITY;

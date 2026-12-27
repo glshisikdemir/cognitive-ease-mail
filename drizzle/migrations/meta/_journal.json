@@ -15,6 +15,13 @@
       "when": 1797525370724,
       "tag": "0001_optimize_preference_owner_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798378672948,
+      "tag": "0002_gmail_approved_reviews",
+      "breakpoints": true
     }
   ]
 }

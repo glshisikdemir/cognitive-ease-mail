@@ -7,18 +7,20 @@
 
 # Gmail integration (per-user)
 
-- [ ] Provision Gmail App User Connector client
-- [ ] Server-side connection key storage (encrypted, per user)
+- [x] Provision Gmail App User Connector client
+- [x] Server-side connection key storage (encrypted, per user)
 - [ ] OAuth connect/disconnect flow with popup + code exchange
 - [ ] Read inbox threads/messages server-side
 - [ ] Analyze real emails through the intelligence engine
-- [ ] Draft replies automatically; send ONLY after explicit user approval
+- [ ] Prepare replies only for an explicitly approved review list (no sending in this phase)
+- [ ] Verify connection and approval boundaries in tests and the running app
+- [ ] Individual / bulk Gmail sending — separate reviewed-message approval, outside the current read-and-draft request
 
 # Full app audit (requested Dec 13)
 
 - [x] Audit current pages and feature history; findings in .lovable/reviews/isura-feature-audit.md
 - [x] First repairs: build, honest statuses, navigation, shared draft decisions, account preferences and snoozes
 - [x] Verify existing screens and persistent actions with a temporary test user
-- [ ] Gmail-dependent live client features and sending — blocked by unlinked Google OAuth client
+- [ ] Gmail-dependent live client features and sending — separate follow-up after the user authorizes Gmail; current scope is approved reading and drafting
 - [ ] Pilot/briefing email delivery — blocked by project email-domain selection
 - [ ] Later product work: team/client editing, Radar resolution, full localization and data rights (audit identifies scope; not completed)

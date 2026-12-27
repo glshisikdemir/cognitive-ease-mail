@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/app/AppShell";
+import { GmailWorkspace } from "@/components/app/GmailWorkspace";
 import { DEFAULT_PREFERENCES, preferencesSchema } from "@/lib/workspace-preferences";
 import { useAppSession } from "@/hooks/use-draft-decisions";
 import { Button } from "@/components/ui/button";
@@ -105,9 +106,8 @@ function SettingsPage() {
       </header>
 
       <div className="mt-6 max-w-2xl space-y-5">
+        <GmailWorkspace />
         <section className="border-b border-border pb-5">
-          <h2 className="font-display text-lg">Gmail</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Not connected. Each person will connect their own Gmail once the Google application setup is complete.</p>
           <p className="mt-2 text-xs text-muted-foreground">Automatic briefing delivery is not active yet. Sign in to save preferences to your account.</p>
           {preferences.isError && <p role="alert" className="mt-3 text-sm">Preferences could not be loaded. <button onClick={() => void preferences.refetch()} className="underline">Try again</button></p>}
         </section>

@@ -1,0 +1,12 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { approvalInputSchema } from './gmail-review';
+export const startGmailConnect = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => (await import('./gmail.server')).startConnect(context.userId));
+export const completeGmailConnect = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ attemptId: z.string().uuid(), code: z.string().min(1).max(4096) }).parse(input)).handler(async ({ data, context }) => (await import('./gmail.server')).completeConnect(context.userId, data.attemptId, data.code));
+export const getGmailStatus = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => (await import('./gmail.server')).connectionStatus(context.userId));
+export const disconnectGmail = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ confirm: z.literal(true) }).parse(input)).handler(async ({ context }) => (await import('./gmail.server')).disconnect(context.userId));
+export const previewGmailHeaders = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ allowHeaders: z.literal(true) }).parse(input)).handler(async ({ context }) => (await import('./gmail.server')).previewHeaders(context.userId));
+export const approveGmailReview = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => approvalInputSchema.parse(input)).handler(async ({ data, context }) => (await import('./gmail.server')).approveReview(context.userId, data.batchId, data.messageIds));
+export const processGmailReviewMessage = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ batchId: z.string().uuid(), messageId: z.string().regex(/^[a-zA-Z0-9_-]+$/) }).parse(input)).handler(async ({ data, context }) => (await import('./gmail.server')).processMessage(context.userId, data.batchId, data.messageId));
+export const getGmailReviews = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => (await import('./gmail.server')).reviewHistory(context.userId));
