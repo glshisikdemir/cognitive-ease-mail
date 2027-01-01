@@ -50,9 +50,10 @@ export function GmailWorkspace() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [selection, setSelection] = useState<{ batchId: string; ids: string[] } | null>(null);
   const [progress, setProgress] = useState('');
+  const [nextPageToken, setNextPageToken] = useState<string | null>(null);
   const fail = (error: Error) => { toast.error(error.message); void queryClient.invalidateQueries({ queryKey: statusKey }); };
   const disconnectMutation = useMutation({ mutationFn: () => remove({ data: { confirm: true } }), onSuccess: () => { setConfirmRemove(false); setSelection(null); toast.success('Gmail bağlantısı kaldırıldı.'); void queryClient.invalidateQueries({ queryKey: statusKey }); void queryClient.invalidateQueries({ queryKey: reviewKey }); }, onError: fail });
-  const previewMutation = useMutation({ mutationFn: () => preview({ data: { allowHeaders: true } }), onSuccess: (data) => { setSelection({ batchId: data.batchId, ids: [] }); void queryClient.invalidateQueries({ queryKey: reviewKey }); if (!data.headers.length) toast('Gelen kutusunda e-posta bulunamadı.'); }, onError: fail });
+  const previewMutation = useMutation({ mutationFn: (pageToken?: string) => preview({ data: { allowHeaders: true, ...(pageToken ? { pageToken } : {}) } }), onSuccess: (data) => { setNextPageToken(data.nextPageToken); setSelection({ batchId: data.batchId, ids: [] }); void queryClient.invalidateQueries({ queryKey: reviewKey }); if (!data.headers.length) toast('Gelen kutusunda e-posta bulunamadı.'); }, onError: fail });
   const reviewMutation = useMutation({ mutationFn: async ({ batchId, ids, resume }: { batchId: string; ids: string[]; resume?: boolean }) => {
     if (!resume) await approve({ data: { batchId, messageIds: ids, approve: true } });
     await queryClient.invalidateQueries({ queryKey: reviewKey });
@@ -90,7 +91,7 @@ export function GmailWorkspace() {
       {status.isPending ? <p role="status" className="mt-4 text-sm">Gmail bağlantısı kontrol ediliyor…</p> : status.isError ? <div role="alert" className="mt-4 text-sm"><p>Gmail bağlantısı kontrol edilemedi.</p><Button variant="outline" className="mt-2" onClick={() => void status.refetch()}>Bağlantıyı tekrar kontrol et</Button></div> : <>
         <p className="mt-4 break-all text-sm font-medium">{status.data?.connected ? `Bağlı: ${status.data.email}` : status.data?.reconnectRequired ? 'Gmail erişimini yenilemen gerekiyor.' : 'Gmail henüz bağlı değil.'}</p>
         {!status.data?.connected ? <Button disabled={busy} className="mt-3" onClick={() => void connect()}>{connecting && <LoaderCircle className="animate-spin" />}{connecting ? 'Google onayı bekleniyor…' : status.data?.reconnectRequired ? 'Gmail’i yeniden bağla' : 'Gmail’i bağla'}</Button> : <>
-          <div className="mt-4 border-t border-border pt-4"><h3 className="text-sm font-medium">1. İncelenecek listeyi getir</h3><p className="mt-1 text-xs text-muted-foreground">Bu düğmeye basman, gelen kutundaki en son 10 e-postanın yalnızca gönderen, konu ve tarihini okumaya izin verir. Mesaj metinleri ve ekler okunmaz.</p><Button disabled={busy} variant="outline" className="mt-3 h-auto whitespace-normal text-left" onClick={() => previewMutation.mutate()}>{previewMutation.isPending ? 'Liste getiriliyor…' : 'Gönderen ve konu listesini getir'}</Button></div>
+          <div className="mt-4 border-t border-border pt-4"><h3 className="text-sm font-medium">1. İncelenecek listeyi getir</h3><p className="mt-1 text-xs text-muted-foreground">Bu düğmeye basman, gelen kutundaki en son 10 e-postanın yalnızca gönderen, konu ve tarihini okumaya izin verir. Mesaj metinleri ve ekler okunmaz.</p><Button disabled={busy} variant="outline" className="mt-3 h-auto whitespace-normal text-left" onClick={() => previewMutation.mutate(undefined)}>{previewMutation.isPending ? 'Liste getiriliyor…' : 'Gönderen ve konu listesini getir'}</Button>{nextPageToken && <Button variant="ghost" disabled={busy} className="mt-2 h-auto whitespace-normal text-left" onClick={() => previewMutation.mutate(nextPageToken)}>Sonraki 10 e-postayı listele</Button>}</div>
           <details className="mt-4 text-xs"><summary className="cursor-pointer text-muted-foreground">Gmail bağlantısını kaldır</summary><label className="mt-3 flex items-center gap-2"><Checkbox checked={confirmRemove} disabled={busy} onCheckedChange={v => setConfirmRemove(v === true)} />Bağlantıyı kaldırmayı onaylıyorum</label><Button variant="outline" size="sm" disabled={!confirmRemove || busy} className="mt-3" onClick={() => disconnectMutation.mutate()}>Bağlantıyı kaldır</Button></details>
         </>}
       </>}
@@ -100,10 +101,10 @@ export function GmailWorkspace() {
         const approved = !!batch.approvedAt;
         const ids = selection?.batchId === batch.batchId ? selection.ids : [];
         const expired = Date.parse(batch.expiresAt) <= Date.now();
-        const pendingIds = batch.results.filter(r => r.status === 'pending').map(r => r.message_id);
+        const pendingIds = batch.selectedIds.filter(id => !batch.results.some(r => r.message_id === id && r.status !== 'pending'));
         return <section key={batch.batchId} aria-label={approved ? 'Onaylı Gmail incelemesi' : 'Onay bekleyen Gmail listesi'} className="border-t border-border pt-4">
           <h3 className="text-sm font-medium">{approved ? 'Onayladığın inceleme' : '2. Listeyi incele ve seç'}</h3>
-          {!approved && <p className="mt-1 text-xs text-muted-foreground">Yalnızca seçtiğin e-postaların metni okunacak, analiz edilecek ve uygun olanlara yanıt önerisi hazırlanacak. Gönderim izni verilmez. İnceleme izni bir saat içinde kullanılmalıdır.</p>}
+          {!approved && <p className="mt-1 text-xs text-muted-foreground">Yalnızca seçtiğin e-postaların metni okunacak, analiz edilecek ve uygun olanlara yanıt önerisi hazırlanacak. Gönderim izni verilmez. İnceleme izni bir saat içinde kullanılmalıdır. Seçilen metinler yanıt önerisi için ISURA’nın yapay zekâ hizmetine iletilir; ekler dahil değildir.</p>}
           {expired && <p className="mt-2 text-xs text-muted-foreground">Bu incelemenin izni sona erdi. Yeni liste getir.</p>}
           {!batch.headers.length && <p className="mt-3 text-sm">Gelen kutusunda e-posta bulunamadı.</p>}
           <div className="mt-3 space-y-3">{batch.headers.filter(h => !approved || batch.selectedIds.includes(h.id)).map(header => {

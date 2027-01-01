@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </div>
           <main className="min-w-0 flex-1 px-5 py-7 sm:px-8">
-            <p className="mb-5 border-b border-border pb-3 text-xs text-muted-foreground">Demo workspace · Example client data, not a connected Gmail inbox.</p>
+            <p className="mb-5 border-b border-border pb-3 text-xs text-muted-foreground">{pathname === "/settings" ? "Client dashboards use example data. Gmail reviews below use only your own connected account." : "Demo workspace · Example client data, not a connected Gmail inbox."}</p>
             {children}
           </main>
         </div>

@@ -2,7 +2,7 @@ import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { authorizeAppUserOAuth, exchangeAppUserOAuthCode, callAsAppUser, disconnectAppUser, appUserReconnectRequired, appUserConnectionKeyUnknown } from '@/integrations/lovable/appUserConnector';
 import { getConnectionForUser, saveConnectionKeyForUser, deleteConnectionForUser } from './appUserConnections.server';
-import { gmailHeaderSchema, messageHeader, parseGmailBatch, validateReviewScope, requireReviewApproval, extractPlainBody, type GmailMessage } from './gmail-review';
+import { gmailHeaderSchema, messageHeader, parseGmailBatch, validateReviewScope, requireUnchangedScope, requireReviewApproval, extractPlainBody, readLimitedGmailJson, type GmailMessage } from './gmail-review';
 const GATEWAY = 'https://connector-gateway.lovable.dev';
 const SCOPES = ['https://www.googleapis.com/auth/gmail.readonly'];
 export class GmailAccessError extends Error {
@@ -77,9 +77,11 @@ export async function disconnect(userId: string) {
   if (error) throw new Error('İnceleme izinleri kapatılamadı.');
   return { ok: true };
 }
-export async function previewHeaders(userId: string) {
-  const { res, version } = await gmailRequest(userId, '/gmail/v1/users/me/messages?maxResults=10&q=in%3Ainbox&fields=messages(id)');
-  const list = z.object({ messages: z.array(z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/) })).optional() }).parse(await res.json());
+export async function previewHeaders(userId: string, pageToken?: string) {
+  const query = new URLSearchParams({ maxResults: '10', q: 'in:inbox -in:drafts', fields: 'messages(id),nextPageToken' });
+  if (pageToken) query.set('pageToken', pageToken);
+  const { res, version } = await gmailRequest(userId, `/gmail/v1/users/me/messages?${query}`);
+  const list = z.object({ messages: z.array(z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]+$/) })).optional(), nextPageToken: z.string().optional() }).parse(await res.json());
   const ids = list.messages ?? [];
   let headers = [] as ReturnType<typeof messageHeader>[];
   if (ids.length) {
@@ -92,7 +94,7 @@ export async function previewHeaders(userId: string) {
   }
   const { data, error } = await (await admin()).from('gmail_review_batches').insert({ user_id: userId, connection_version: version, message_headers: headers, expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() }).select('id').single();
   if (error || !data) throw new Error('İnceleme listesi kaydedilemedi.');
-  return { batchId: data.id, headers };
+  return { batchId: data.id, headers, nextPageToken: list.nextPageToken ?? null };
 }
 export async function approveReview(userId: string, batchId: string, messageIds: string[]) {
   const db = await admin();
@@ -103,13 +105,14 @@ export async function approveReview(userId: string, batchId: string, messageIds:
   validateReviewScope(headers.map(h => h.id), messageIds);
   // An approved scope is immutable. Only identical approval may resume it.
   if (batch.approved_at) {
-    if (batch.selected_ids.length !== messageIds.length || batch.selected_ids.some(id => !messageIds.includes(id))) throw new Error('Onaylanan liste değiştirilemez. Yeni inceleme başlat.');
-    return { messageIds: batch.selected_ids };
+    requireUnchangedScope(batch.selected_ids, messageIds);
+  } else {
+    const { data: approved, error: approveError } = await db.from('gmail_review_batches').update({ selected_ids: messageIds, approved_at: new Date().toISOString() }).eq('id', batchId).eq('user_id', userId).is('approved_at', null).select('id').maybeSingle();
+    if (approveError || !approved) throw new Error('Liste onayı kaydedilemedi.');
   }
+  // Populate work only after the immutable approval wins its atomic update.
   const { error: insertError } = await db.from('gmail_review_messages').upsert(messageIds.map(messageId => ({ user_id: userId, batch_id: batchId, message_id: messageId })), { onConflict: 'batch_id,message_id', ignoreDuplicates: true });
   if (insertError) throw new Error('İnceleme hazırlanamadı.');
-  const { data: approved, error: approveError } = await db.from('gmail_review_batches').update({ selected_ids: messageIds, approved_at: new Date().toISOString() }).eq('id', batchId).eq('user_id', userId).is('approved_at', null).select('id').maybeSingle();
-  if (approveError || !approved) throw new Error('Liste onayı kaydedilemedi.');
   return { messageIds };
 }
 export async function processMessage(userId: string, batchId: string, messageId: string) {
@@ -118,14 +121,22 @@ export async function processMessage(userId: string, batchId: string, messageId:
   const connection = await getConnectionForUser(userId);
   if (!batch || !connection) throw new Error('Geçerli Gmail bağlantısı ve liste onayı gerekiyor.');
   requireReviewApproval({ approvedAt: batch.approved_at, expiresAt: batch.expires_at, selectedIds: batch.selected_ids, version: batch.connection_version }, messageId, connection.version);
+  const { error: prepareError } = await db.from('gmail_review_messages').upsert({ user_id: userId, batch_id: batchId, message_id: messageId }, { onConflict: 'batch_id,message_id', ignoreDuplicates: true });
+  if (prepareError) throw new Error('E-posta çalışması hazırlanamadı.');
   const { data: claimed, error: claimError } = await db.from('gmail_review_messages').update({ status: 'processing' }).eq('batch_id', batchId).eq('user_id', userId).eq('message_id', messageId).eq('status', 'pending').select('id').maybeSingle();
   if (claimError) throw new Error('E-posta çalışması başlatılamadı.');
-  if (!claimed) return { ok: true }; // already running or completed: never replay inference
+  if (!claimed) {
+    const { data: previous } = await db.from('gmail_review_messages').select('status').eq('batch_id', batchId).eq('user_id', userId).eq('message_id', messageId).maybeSingle();
+    if (previous?.status === 'completed') return { ok: true };
+    throw new Error('Bu e-posta zaten başlatıldı veya tamamlanamadı; otomatik tekrar yapılmaz.');
+  }
   try {
     const { res, version } = await gmailRequest(userId, `/gmail/v1/users/me/messages/${messageId}?format=full&fields=id,payload`);
     requireReviewApproval({ approvedAt: batch.approved_at, expiresAt: batch.expires_at, selectedIds: batch.selected_ids, version: batch.connection_version }, messageId, version);
-    const message: GmailMessage = await res.json();
-    const body = message.payload ? extractPlainBody(message.payload).slice(0, 30000) : '';
+    const message = z.object({ id: z.string(), payload: z.custom<NonNullable<GmailMessage['payload']>>(value => typeof value === 'object' && value !== null).optional() }).parse(await readLimitedGmailJson(res));
+    if (message.id !== messageId) throw new Error('Gmail yanlış e-posta döndürdü.');
+    const body = message.payload ? extractPlainBody(message.payload) : '';
+    if (body.length > 30000) throw new Error('Bu e-posta bu inceleme için çok uzun. Eksik metinden öneri hazırlanmadı.');
     if (!body.trim()) throw new Error('Bu e-postada analiz edilebilir metin yok. Ekler bu incelemeye dahil değil.');
     const headers = messageHeader(message);
     const { analyzeGmailMessage } = await import('./gmail-analysis.server');

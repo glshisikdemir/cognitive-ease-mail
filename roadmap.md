@@ -9,11 +9,12 @@
 
 - [x] Provision Gmail App User Connector client
 - [x] Server-side connection key storage (encrypted, per user)
-- [ ] OAuth connect/disconnect flow with popup + code exchange
-- [ ] Read inbox threads/messages server-side
-- [ ] Analyze real emails through the intelligence engine
-- [ ] Prepare replies only for an explicitly approved review list (no sending in this phase)
-- [ ] Verify connection and approval boundaries in tests and the running app
+- [x] OAuth connect/disconnect flow with popup + code exchange
+- [x] Read message metadata in paged batches; full bodies only after scoped approval
+- [x] Implement source-grounded Gmail analysis using the Lovable AI Gateway
+- [x] Prepare replies only for an explicitly approved review list (no sending in this phase)
+- [x] Verify connection start, cancellation, signed-out blocking and approval boundaries in tests and the running app
+- [ ] Real Gmail consent and end-to-end inbox analysis — waits on the user connecting Gmail in Settings
 - [ ] Individual / bulk Gmail sending — separate reviewed-message approval, outside the current read-and-draft request
 
 # Full app audit (requested Dec 13)

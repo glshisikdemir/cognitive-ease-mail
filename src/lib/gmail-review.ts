@@ -8,6 +8,9 @@ export function validateReviewScope(known: string[], selected: string[]) {
   if (!selected.length || selected.length > 10 || new Set(selected).size !== selected.length || selected.some(id => !known.includes(id))) throw new Error('Yalnızca incelenen listedeki e-postalar onaylanabilir.');
   return selected;
 }
+export function requireUnchangedScope(approved: string[], requested: string[]) {
+  if (approved.length !== requested.length || approved.some(id => !requested.includes(id))) throw new Error('Onaylanan liste değiştirilemez. Yeni inceleme başlat.');
+}
 export function requireReviewApproval(batch: { approvedAt: string | null; expiresAt: string; selectedIds: string[]; version: string }, messageId: string, version: string, now = Date.now()) {
   if (!batch.approvedAt || Date.parse(batch.expiresAt) <= now || batch.version !== version || !batch.selectedIds.includes(messageId)) throw new Error('Bu e-postayı okumak için geçerli liste onayı gerekiyor.');
 }
@@ -22,13 +25,30 @@ export function messageHeader(message: GmailMessage): GmailHeader {
   return gmailHeaderSchema.parse({ id: message.id, from: header('From'), subject: header('Subject') || '(Konu yok)', date: header('Date') });
 }
 export function extractPlainBody(part: GmailPart): string {
-  if (part.filename) return '';
-  if (part.mimeType === 'text/plain' && part.body?.data) return Buffer.from(part.body.data, 'base64url').toString('utf8');
-  const children = part.parts ?? [];
-  const plain = children.map(extractPlainBody).filter(Boolean).join('\n');
+  const collect = (node: GmailPart, mimeType: string): string[] => {
+    if (node.filename) return [];
+    if (node.mimeType === mimeType && node.body?.data) return [Buffer.from(node.body.data, 'base64url').toString('utf8')];
+    return (node.parts ?? []).flatMap(child => collect(child, mimeType));
+  };
+  const plain = collect(part, 'text/plain').join('\n');
   if (plain) return plain;
-  if (part.mimeType === 'text/html' && part.body?.data) return Buffer.from(part.body.data, 'base64url').toString('utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-  return '';
+  return collect(part, 'text/html').join('\n').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+}
+export async function readLimitedGmailJson(response: Response): Promise<unknown> {
+  const limit = 512 * 1024;
+  if (Number(response.headers.get('content-length') ?? 0) > limit) throw new Error('Bu e-posta bu inceleme için çok büyük. Ekler analiz edilmez.');
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Gmail yanıtı boş.');
+  const decoder = new TextDecoder();
+  let size = 0, text = '';
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    size += chunk.value.byteLength;
+    if (size > limit) { await reader.cancel(); throw new Error('Bu e-posta bu inceleme için çok büyük. Ekler analiz edilmez.'); }
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  return JSON.parse(text + decoder.decode());
 }
 export function parseGmailBatch(contentType: string, text: string): GmailMessage[] {
   const boundary = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(contentType);
